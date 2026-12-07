@@ -1,0 +1,244 @@
+:root {
+    --bg: #0e0e0e;
+    --surface: #161616;
+    --border: #242424;
+    --text: #e8e8e8;
+    --muted: #666;
+    --pink: #f5a9b8;
+    --purple: #c8a4f5;
+    --danger: #d97a7a;
+    --radius: 6px;
+    --font-mono: "DM Mono", ui-monospace, monospace;
+    --font-sans: "DM Sans", system-ui, sans-serif;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.desk {
+    display: flex;
+    height: 100%;
+}
+
+.desk-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 32px;
+    background: linear-gradient(160deg, var(--pink), var(--purple));
+    color: #0e0e0e;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.desk-brand {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 500;
+}
+
+.desk-welcome-title {
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.desk-online {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    opacity: 0.7;
+}
+
+.desk-online-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0e0e0e;
+}
+
+.desk-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 32px 20px;
+    overflow-y: auto;
+}
+
+.desk-screen {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 260px;
+    margin: 0;
+}
+
+.desk-screen h1 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.desk-screen input[type="text"],
+.desk-screen input[type="email"],
+.desk-screen input[type="password"] {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    outline: none;
+}
+
+.desk-screen input:focus {
+    border-color: var(--pink);
+}
+
+.desk-screen button {
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.desk-screen button:hover:not(:disabled) {
+    border-color: var(--muted);
+}
+
+.desk-screen button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.desk-screen .desk-primary {
+    border-color: var(--pink);
+    background: var(--pink);
+    color: #0e0e0e;
+    font-weight: 500;
+}
+
+.desk-screen .desk-primary:hover:not(:disabled) {
+    border-color: var(--pink);
+    filter: brightness(1.05);
+}
+
+.desk-row {
+    display: flex;
+    gap: 8px;
+}
+
+.desk-row button {
+    flex: 1;
+}
+
+.desk-or {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #444;
+    font-size: 11px;
+}
+
+.desk-or::before,
+.desk-or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+.desk-muted,
+.desk-switch {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.desk-switch {
+    text-align: center;
+}
+
+.desk-screen a {
+    color: var(--pink);
+    text-decoration: none;
+}
+
+.desk-screen a:hover {
+    text-decoration: underline;
+}
+
+.desk-note {
+    margin: 0;
+    color: var(--pink);
+    font-size: 12px;
+}
+
+.desk-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.desk-check input {
+    margin: 2px 0 0;
+    accent-color: var(--pink);
+}
+
+.desk-error {
+    width: 260px;
+    margin: 0;
+    color: var(--danger);
+    font-size: 12px;
+    text-align: center;
+}
+
+#clerk-captcha:empty {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .desk {
+        flex-direction: column;
+    }
+
+    .desk-panel {
+        flex: 0 0 120px;
+        padding: 20px 24px;
+    }
+
+    .desk-main {
+        justify-content: flex-start;
+    }
+}

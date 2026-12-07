@@ -1,0 +1,85 @@
+<div class="desk">
+    <aside class="desk-panel">
+        <div class="desk-brand">chat™</div>
+        <div class="desk-welcome">
+            <div class="desk-welcome-title">welcome back</div>
+            <div id="desk-online" class="desk-online" hidden>
+                <span class="desk-online-dot" aria-hidden="true"></span>
+                <span id="desk-online-count"></span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="desk-main">
+        <form id="screen-loading" class="desk-screen">
+            <p class="desk-muted">loading…</p>
+        </form>
+
+        <form id="screen-signin" class="desk-screen" hidden>
+            <h1>sign in</h1>
+            <p id="desk-signedout" class="desk-note" hidden>you've been signed out</p>
+            <input id="signin-identifier" type="text" placeholder="username" autocomplete="username" autocapitalize="off" spellcheck="false" required />
+            <input id="signin-password" type="password" placeholder="password" autocomplete="current-password" required />
+            <button type="submit" class="desk-primary">sign in</button>
+            <div class="desk-or">or</div>
+            <div class="desk-row">
+                <button type="button" class="desk-oauth" data-strategy="oauth_custom_hack_club">hack club</button>
+                <button type="button" class="desk-oauth" data-strategy="oauth_github">github</button>
+            </div>
+            <p class="desk-switch">no account? <a href="#" data-show="signup">sign up</a></p>
+        </form>
+
+        <form id="screen-second" class="desk-screen" hidden>
+            <h1>two-factor code</h1>
+            <p id="second-hint" class="desk-muted">enter the code from your authenticator app</p>
+            <input id="second-code" type="text" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required />
+            <button type="submit" class="desk-primary">verify</button>
+            <p class="desk-switch"><a href="#" id="second-toggle">use a backup code</a></p>
+            <p class="desk-switch"><a href="#" data-show="signin">back to sign in</a></p>
+        </form>
+
+        <form id="screen-signup" class="desk-screen" hidden>
+            <h1>create your account</h1>
+            <input id="signup-email" type="email" placeholder="you@example.com" autocomplete="email" required />
+            <input id="signup-username" type="text" placeholder="username" autocomplete="username" autocapitalize="off" spellcheck="false" required />
+            <input id="signup-password" type="password" placeholder="password" autocomplete="new-password" required />
+            <label class="desk-check">
+                <input id="signup-legal" type="checkbox" />
+                <span>i agree to the <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy policy</a></span>
+            </label>
+            <div id="clerk-captcha"></div>
+            <button type="submit" class="desk-primary" id="signup-submit" disabled>create account</button>
+            <div class="desk-or">or</div>
+            <div class="desk-row">
+                <button type="button" class="desk-oauth" data-strategy="oauth_custom_hack_club">hack club</button>
+                <button type="button" class="desk-oauth" data-strategy="oauth_github">github</button>
+            </div>
+            <p class="desk-switch">have an account? <a href="#" data-show="signin">sign in</a></p>
+        </form>
+
+        <form id="screen-verify" class="desk-screen" hidden>
+            <h1>check your email</h1>
+            <p class="desk-muted">we sent a code to <span id="verify-email"></span></p>
+            <input id="verify-code" type="text" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required />
+            <button type="submit" class="desk-primary">verify</button>
+            <p class="desk-switch"><a href="#" id="verify-resend">resend code</a></p>
+        </form>
+
+        <form id="screen-username" class="desk-screen" hidden>
+            <h1>pick a username</h1>
+            <input id="username-value" type="text" placeholder="username" autocomplete="username" autocapitalize="off" spellcheck="false" required />
+            <label class="desk-check" id="username-legal-row" hidden>
+                <input id="username-legal" type="checkbox" />
+                <span>i agree to the <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy policy</a></span>
+            </label>
+            <button type="submit" class="desk-primary">continue</button>
+        </form>
+
+        <form id="screen-popup" class="desk-screen" hidden>
+            <h1 id="popup-title">connecting…</h1>
+            <p id="popup-hint" class="desk-muted"></p>
+        </form>
+
+        <p id="desk-error" class="desk-error" hidden></p>
+    </main>
+</div>
