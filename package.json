@@ -60,7 +60,8 @@
       ],
       "category": "Network",
       "maintainer": "emmameowss",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "executableName": "chattm"
     },
     "publish": {
       "provider": "github",
