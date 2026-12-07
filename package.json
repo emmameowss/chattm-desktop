@@ -42,6 +42,7 @@
       ],
       "category": "public.app-category.social-networking",
       "identity": "-",
+      "hardenedRuntime": false,
       "icon": "build/chattm.icon"
     },
     "win": {
