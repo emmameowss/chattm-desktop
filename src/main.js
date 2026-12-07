@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { app, BrowserWindow, Menu, Notification, ipcMain, session, shell } = require("electron");
 const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
@@ -9,6 +10,10 @@ const LOGIN_URL = DESKTOP_PREFIX + "login";
 const OAUTH_URL = DESKTOP_PREFIX + "oauth";
 const OAUTH_DONE_URL = DESKTOP_PREFIX + "oauth-done";
 const CLERK_ORIGIN = "https://clerk." + HOST;
+const OFFLINE_FILE = path.join(__dirname, "offline.html");
+const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
+const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen"]);
+const OAUTH_HOSTS = ["github.com", "hackclub.com"];
 
 let mainWindow = null;
 
@@ -25,6 +30,14 @@ function originOf(url) {
   } catch {
     return "";
   }
+}
+
+function oauthAllowed(url) {
+  const origin = originOf(url);
+  if (origin === ORIGIN || origin === CLERK_ORIGIN) return true;
+  if (!origin.startsWith("https://")) return false;
+  const host = new URL(url).hostname;
+  return OAUTH_HOSTS.some((allowed) => host === allowed || host.endsWith("." + allowed));
 }
 
 function openExternal(url) {
@@ -50,15 +63,40 @@ function readLoginBundle() {
 function setupSession() {
   const ses = session.defaultSession;
 
-  ses.webRequest.onHeadersReceived({ urls: [DESKTOP_PREFIX + "*"] }, (details, callback) => {
-    const headers = {};
-    for (const [name, value] of Object.entries(details.responseHeaders || {})) {
-      const lower = name.toLowerCase();
-      if (lower === "content-security-policy" || lower === "content-type") continue;
-      headers[name] = value;
+  ses.webRequest.onHeadersReceived({ urls: [ORIGIN + "/*"] }, (details, callback) => {
+    const source = details.responseHeaders || {};
+    if (details.url.startsWith(DESKTOP_PREFIX)) {
+      const headers = {};
+      for (const [name, value] of Object.entries(source)) {
+        const lower = name.toLowerCase();
+        if (lower === "content-security-policy" || lower === "content-type") continue;
+        headers[name] = value;
+      }
+      headers["content-type"] = ["text/html; charset=utf-8"];
+      return callback({ responseHeaders: headers });
     }
-    headers["content-type"] = ["text/html; charset=utf-8"];
-    callback({ responseHeaders: headers });
+    if (details.resourceType === "mainFrame" && new URL(details.url).pathname === "/") {
+      const cookies = Object.entries(source)
+        .filter(([name]) => name.toLowerCase() === "set-cookie")
+        .flatMap(([, value]) => value);
+      if (cookies.some((cookie) => /^session=;/.test(cookie))) {
+        callback({ cancel: true });
+        ses.cookies.remove(ORIGIN, "session").finally(() => {
+          const contents = details.webContents;
+          if (contents && !contents.isDestroyed()) contents.loadURL(LOGIN_URL);
+        });
+        return;
+      }
+    }
+    callback({});
+  });
+
+  ses.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback(originOf(details.requestingUrl || contents.getURL()) === ORIGIN && ALLOWED_PERMISSIONS.has(permission));
+  });
+
+  ses.setPermissionCheckHandler((contents, permission, requestingOrigin) => {
+    return requestingOrigin === ORIGIN && ALLOWED_PERMISSIONS.has(permission);
   });
 
   ses.webRequest.onBeforeRequest({ urls: [ORIGIN + "/*"] }, async (details, callback) => {
@@ -92,6 +130,11 @@ function openOAuthWindow(url) {
     openExternal(next);
     return { action: "deny" };
   });
+  child.webContents.on("will-navigate", (event, next) => {
+    if (oauthAllowed(next)) return;
+    event.preventDefault();
+    openExternal(next);
+  });
   child.webContents.on("did-navigate", (event, url) => {
     if (!url.startsWith(OAUTH_DONE_URL)) return;
     done = true;
@@ -99,19 +142,21 @@ function openOAuthWindow(url) {
     if (mainWindow) mainWindow.loadURL(LOGIN_URL + "?oauth=1");
   });
   child.on("closed", () => {
-    if (!done && mainWindow) mainWindow.webContents.send("desktop:oauth-cancelled");
+    if (!done && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop:oauth-cancelled");
   });
   child.loadURL(url);
 }
 
 function guardNavigation(contents) {
-  contents.on("will-navigate", (event, url) => {
-    if (url.startsWith("file:")) return;
+  const keepInApp = (event, url) => {
+    if (url.startsWith(OFFLINE_URL)) return;
     const origin = originOf(url);
     if (origin === ORIGIN || origin === CLERK_ORIGIN) return;
     event.preventDefault();
     openExternal(url);
-  });
+  };
+  contents.on("will-navigate", keepInApp);
+  contents.on("will-redirect", keepInApp);
   contents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith(OAUTH_URL)) {
       openOAuthWindow(url);
@@ -121,8 +166,8 @@ function guardNavigation(contents) {
     return { action: "deny" };
   });
   contents.on("did-fail-load", (event, errorCode, description, validatedURL, isMainFrame) => {
-    if (!isMainFrame || errorCode === -3) return;
-    mainWindow.loadFile(path.join(__dirname, "offline.html"), { query: { retry: ORIGIN + "/" } });
+    if (!isMainFrame || errorCode === -3 || errorCode === -20) return;
+    mainWindow.loadFile(OFFLINE_FILE, { query: { retry: ORIGIN + "/" } });
   });
 }
 
@@ -176,7 +221,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    if (!mainWindow) return;
+    if (!mainWindow) return createMainWindow();
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });

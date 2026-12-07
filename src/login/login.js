@@ -7,6 +7,8 @@
 
   let clerk = null;
   let secondStrategy = "totp";
+  let primaryStrategy = "totp";
+  let secondFactors = [];
   let resendAt = 0;
 
   function show(screenId) {
@@ -73,13 +75,16 @@
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        await clerk.signOut(() => {}).catch(() => {});
         setBusy(false);
+        show("signin");
         setError(data.error || "could not sign you in");
         return;
       }
       location.href = "/";
     } catch {
       setBusy(false);
+      show("signin");
       setError("network error, try again");
     }
   }
@@ -91,9 +96,19 @@
 
   async function handleSignIn(signIn) {
     if (signIn.status === "complete") return activate(signIn.createdSessionId);
-    if (signIn.status === "needs_second_factor") {
+    if (signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust") {
+      secondFactors = signIn.supportedSecondFactors || [];
+      const primary = ["totp", "phone_code", "email_code"].find((s) => secondFactors.some((f) => f.strategy === s));
+      primaryStrategy = primary || "backup_code";
+      try {
+        await setSecondStrategy(primaryStrategy);
+      } catch (err) {
+        setBusy(false);
+        show("second");
+        setError(clerkMessage(err, "couldn't send a code"));
+        return;
+      }
       setBusy(false);
-      setSecondStrategy("totp");
       show("second");
       return;
     }
@@ -120,13 +135,34 @@
     }
   }
 
-  function setSecondStrategy(strategy) {
+  const SECOND_HINTS = {
+    totp: "enter the code from your authenticator app",
+    phone_code: "enter the code we texted you",
+    email_code: "enter the code we emailed you",
+    backup_code: "enter one of your backup codes",
+  };
+  const SECOND_TOGGLES = {
+    totp: "use your authenticator app",
+    phone_code: "text me a code instead",
+    email_code: "email me a code instead",
+  };
+
+  async function setSecondStrategy(strategy) {
+    const factor = secondFactors.find((f) => f.strategy === strategy);
+    if (factor && (strategy === "phone_code" || strategy === "email_code")) {
+      const prepare = { strategy };
+      if (factor.phoneNumberId) prepare.phoneNumberId = factor.phoneNumberId;
+      if (factor.emailAddressId) prepare.emailAddressId = factor.emailAddressId;
+      await clerk.client.signIn.prepareSecondFactor(prepare);
+    }
     secondStrategy = strategy;
     const backup = strategy === "backup_code";
-    $("second-hint").textContent = backup ? "enter one of your backup codes" : "enter the code from your authenticator app";
+    const hasBackup = secondFactors.some((f) => f.strategy === "backup_code");
+    $("second-hint").textContent = SECOND_HINTS[strategy];
     $("second-code").placeholder = backup ? "backup code" : "123456";
     $("second-code").inputMode = backup ? "text" : "numeric";
-    $("second-toggle").textContent = backup ? "use your authenticator app" : "use a backup code";
+    $("second-toggle").textContent = backup ? SECOND_TOGGLES[primaryStrategy] || "" : "use a backup code";
+    $("second-toggle").parentElement.hidden = backup ? primaryStrategy === "backup_code" : !hasBackup;
     $("second-code").value = "";
   }
 
@@ -178,9 +214,14 @@
       }
     });
 
-    $("second-toggle").addEventListener("click", (e) => {
+    $("second-toggle").addEventListener("click", async (e) => {
       e.preventDefault();
-      setSecondStrategy(secondStrategy === "totp" ? "backup_code" : "totp");
+      setError(null);
+      try {
+        await setSecondStrategy(secondStrategy === "backup_code" ? primaryStrategy : "backup_code");
+      } catch (err) {
+        setError(clerkMessage(err, "couldn't send a code"));
+      }
       $("second-code").focus();
     });
 
@@ -289,7 +330,7 @@
       return;
     }
     if (params.has("signedout")) {
-      if (clerk.user) await clerk.signOut();
+      if (clerk.user) await clerk.signOut(() => {});
       $("desk-signedout").hidden = false;
       history.replaceState({}, "", location.pathname);
       show("signin");
@@ -313,6 +354,7 @@
 
   async function startPopup() {
     document.querySelector(".desk-panel").hidden = true;
+    $("screen-popup").appendChild($("clerk-captcha"));
     popupMessage("connecting…");
     const done = BASE + "oauth-done";
     try {
