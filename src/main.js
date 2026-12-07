@@ -227,6 +227,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    app.userAgentFallback = app.userAgentFallback + " chattm-desktop/" + app.getVersion();
     setupSession();
     buildMenu(null);
     createMainWindow();
