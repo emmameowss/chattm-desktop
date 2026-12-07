@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>chat™</title>
+        <style>
+            html,
+            body {
+                height: 100%;
+                margin: 0;
+            }
+
+            body {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+                background: #0e0e0e;
+                color: #e8e8e8;
+                font-family: "DM Sans", system-ui, sans-serif;
+            }
+
+            h1 {
+                margin: 0;
+                font-family: "DM Mono", ui-monospace, monospace;
+                font-size: 24px;
+                font-weight: 500;
+            }
+
+            p {
+                margin: 0;
+                color: #666;
+                font-size: 13px;
+            }
+
+            a {
+                margin-top: 8px;
+                padding: 8px 18px;
+                border-radius: 6px;
+                background: #f5a9b8;
+                color: #0e0e0e;
+                font-size: 13px;
+                font-weight: 500;
+                text-decoration: none;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>chat™</h1>
+        <p>can't reach chat™ right now</p>
+        <a id="retry" href="#">retry</a>
+        <script>
+            document.getElementById("retry").href = new URLSearchParams(location.search).get("retry") || "https://chattm.app/";
+        </script>
+    </body>
+</html>
