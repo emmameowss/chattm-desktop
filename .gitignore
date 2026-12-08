@@ -4,3 +4,4 @@ dist/
 docs/superpowers/
 CLAUDE.md
 .DS_Store
+build-mac.sh
