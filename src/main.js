@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { app, BrowserWindow, Menu, Notification, clipboard, dialog, ipcMain, nativeImage, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require("electron");
 const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
 const { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate } = require("./updates");
@@ -17,10 +17,14 @@ const OAUTH_HOSTS = ["github.com", "hackclub.com"];
 const TITLEBAR_HEIGHT = 38;
 const APP_WINDOW_PATHS = /^\/(admin|stats)(\/|$)/;
 const UPDATE_INTERVAL = 4 * 60 * 60 * 1000;
+const ICON_FILE = path.join(__dirname, "..", "build", "icon.png");
 
 let mainWindow = null;
 let badgeImage = null;
 let update = null;
+let tray = null;
+let unread = 0;
+let quitting = false;
 
 const webPreferences = () => ({
   preload: path.join(__dirname, "preload.js"),
@@ -62,7 +66,7 @@ function appWindowOptions() {
     minHeight: 480,
     title: "chat™",
     backgroundColor: "#0e0e0e",
-    icon: path.join(__dirname, "..", "build", "icon.png"),
+    icon: ICON_FILE,
     ...titleBarOptions(),
     webPreferences: webPreferences(),
   };
@@ -82,10 +86,52 @@ function badgeDot() {
   return badgeImage;
 }
 
+function trayIcon(withDot) {
+  const size = process.platform === "win32" ? 16 : 22;
+  const icon = nativeImage.createFromPath(ICON_FILE).resize({ width: size, height: size, quality: "best" });
+  if (!withDot) return icon;
+  const pixels = Buffer.from(icon.toBitmap());
+  const radius = size * 0.22;
+  const center = size - radius - 0.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const alpha = Math.max(0, Math.min(1, radius - Math.hypot(x + 0.5 - center, y + 0.5 - center)));
+      if (!alpha) continue;
+      const i = (y * size + x) * 4;
+      [0x44, 0x44, 0xef, 0xff].forEach((value, c) => {
+        pixels[i + c] = Math.round(value * alpha + pixels[i + c] * (1 - alpha));
+      });
+    }
+  }
+  return nativeImage.createFromBitmap(pixels, { width: size, height: size });
+}
+
+function updateTray() {
+  if (!tray) return;
+  tray.setImage(trayIcon(unread > 0));
+  tray.setToolTip(unread ? "chat™ (" + unread + " unread)" : "chat™");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "open chat™", click: showMainWindow },
+      { type: "separator" },
+      { label: "quit chat™", click: () => app.quit() },
+    ])
+  );
+}
+
+function createTray() {
+  if (process.platform === "darwin") return;
+  tray = new Tray(trayIcon(false));
+  tray.on("click", showMainWindow);
+  updateTray();
+}
+
 function setBadge(count) {
+  unread = count;
   if (process.platform === "darwin") app.dock.setBadge(count ? String(count) : "");
   else if (process.platform === "win32") mainWindow.setOverlayIcon(count ? badgeDot() : null, count ? count + " unread" : "");
   else app.setBadgeCount(count);
+  updateTray();
 }
 
 function openExternal(url) {
@@ -298,10 +344,24 @@ function createMainWindow() {
   trackWindow(mainWindow);
   guardNavigation(mainWindow.webContents);
   attachContextMenu(mainWindow.webContents);
+  mainWindow.on("close", (event) => {
+    if (quitting || (process.platform !== "darwin" && !tray)) return;
+    event.preventDefault();
+    if (!mainWindow.isFullScreen()) return mainWindow.hide();
+    mainWindow.once("leave-full-screen", () => mainWindow.hide());
+    mainWindow.setFullScreen(false);
+  });
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
   mainWindow.loadURL(ORIGIN + "/");
+}
+
+function showMainWindow() {
+  if (!mainWindow) return createMainWindow();
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
 }
 
 function buildMenu() {
@@ -376,10 +436,9 @@ function announceUpdate() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    if (!mainWindow) return createMainWindow();
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+  app.on("second-instance", showMainWindow);
+  app.on("before-quit", () => {
+    quitting = true;
   });
 
   if (process.platform === "win32") app.setAppUserModelId("app.chattm.desktop");
@@ -389,10 +448,9 @@ if (!app.requestSingleInstanceLock()) {
     setupSession();
     buildMenu();
     createMainWindow();
+    createTray();
     announceUpdate();
-    app.on("activate", () => {
-      if (!mainWindow) createMainWindow();
-    });
+    app.on("activate", showMainWindow);
   });
 
   app.on("window-all-closed", () => {
