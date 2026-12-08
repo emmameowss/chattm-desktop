@@ -193,6 +193,7 @@ function updateTray() {
     Menu.buildFromTemplate([
       { label: "open chat™", click: showMainWindow },
       { type: "separator" },
+      ...section(update ? [updateItem()] : []),
       ...section(preferenceItems()),
       {
         label: "help",
@@ -572,23 +573,20 @@ function buildMenu() {
     role: "help",
     submenu: process.platform === "darwin" ? helpItems() : [{ role: "about" }, checkItem, { type: "separator" }, ...helpItems()],
   });
-  if (update) {
-    template.push({
-      label: "update available",
-      submenu: [
-        update.ready
-          ? { label: "restart to update to v" + update.version, click: installUpdate }
-          : { label: "download v" + update.version, click: () => shell.openExternal(RELEASES_PAGE) },
-      ],
-    });
-  }
+  if (update) template.push({ label: "update available", submenu: [updateItem()] });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+function updateItem() {
+  return update.ready
+    ? { label: "restart to update to v" + update.version, click: installUpdate }
+    : { label: "download v" + update.version, click: () => shell.openExternal(RELEASES_PAGE) };
 }
 
 function showUpdate(next) {
   if (update && update.version === next.version && update.ready === next.ready) return;
   update = next;
-  buildMenu();
+  refreshMenus();
   if (!Notification.isSupported()) return;
   const body = update.ready
     ? "chat™ v" + update.version + " is ready, click to restart"
