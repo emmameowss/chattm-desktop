@@ -48,6 +48,10 @@
         }
       ],
       "category": "public.app-category.social-networking",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "chat™ uses the microphone for voice and video calls.",
+        "NSCameraUsageDescription": "chat™ uses the camera for video calls."
+      },
       "identity": "-",
       "hardenedRuntime": false,
       "icon": "build/chattm.icon"
