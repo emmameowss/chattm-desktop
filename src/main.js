@@ -4,6 +4,7 @@ const { pathToFileURL } = require("url");
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require("electron");
 const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
+const settings = require("./settings");
 const { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate } = require("./updates");
 
 const LOGIN_URL = DESKTOP_PREFIX + "login";
@@ -18,6 +19,7 @@ const TITLEBAR_HEIGHT = 38;
 const APP_WINDOW_PATHS = /^\/(admin|stats)(\/|$)/;
 const UPDATE_INTERVAL = 4 * 60 * 60 * 1000;
 const ICON_FILE = path.join(__dirname, "..", "build", "icon.png");
+const ZOOM_LIMIT = 5;
 
 let mainWindow = null;
 let badgeImage = null;
@@ -295,6 +297,23 @@ function attachContextMenu(contents) {
   });
 }
 
+function applyZoom(contents) {
+  contents.setZoomLevel(settings.get("zoom", 0));
+}
+
+function changeZoom(step) {
+  const contents = BrowserWindow.getFocusedWindow()?.webContents;
+  if (!contents) return;
+  const level = step ? Math.max(-ZOOM_LIMIT, Math.min(ZOOM_LIMIT, contents.getZoomLevel() + step * 0.5)) : 0;
+  settings.set("zoom", level);
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.setZoomLevel(level);
+}
+
+function trackZoom(contents) {
+  contents.on("did-finish-load", () => applyZoom(contents));
+  contents.on("zoom-changed", (event, direction) => changeZoom(direction === "in" ? 1 : -1));
+}
+
 function guardNavigation(contents) {
   const keepInApp = (event, url) => {
     if (url.startsWith(OFFLINE_URL)) return;
@@ -316,6 +335,7 @@ function guardNavigation(contents) {
   });
   contents.on("did-create-window", (child) => {
     guardNavigation(child.webContents);
+    trackZoom(child.webContents);
     attachContextMenu(child.webContents);
   });
   let failures = 0;
@@ -345,6 +365,7 @@ function createMainWindow() {
   mainWindow.on("focus", () => mainWindow.flashFrame(false));
   trackWindow(mainWindow);
   guardNavigation(mainWindow.webContents);
+  trackZoom(mainWindow.webContents);
   attachContextMenu(mainWindow.webContents);
   mainWindow.on("close", (event) => {
     if (quitting || (process.platform !== "darwin" && !tray)) return;
@@ -386,7 +407,25 @@ function buildMenu() {
       ],
     });
   }
-  template.push({ role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" });
+  template.push(
+    { role: "editMenu" },
+    {
+      label: "View",
+      submenu: [
+        { role: "reload" },
+        { role: "forceReload" },
+        { role: "toggleDevTools" },
+        { type: "separator" },
+        { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: () => changeZoom(0) },
+        { label: "Zoom In", accelerator: "CmdOrCtrl+Plus", click: () => changeZoom(1) },
+        { label: "Zoom In", accelerator: "CmdOrCtrl+=", visible: false, acceleratorWorksWhenHidden: true, click: () => changeZoom(1) },
+        { label: "Zoom Out", accelerator: "CmdOrCtrl+-", click: () => changeZoom(-1) },
+        { type: "separator" },
+        { role: "togglefullscreen" },
+      ],
+    },
+    { role: "windowMenu" }
+  );
   if (process.platform !== "darwin") template.push({ role: "help", submenu: [checkItem] });
   if (update) {
     template.push({
