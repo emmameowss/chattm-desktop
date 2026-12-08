@@ -391,8 +391,8 @@ function applyZoom(contents) {
   contents.setZoomLevel(settings.get("zoom", 0));
 }
 
-function changeZoom(step) {
-  const contents = BrowserWindow.getFocusedWindow()?.webContents;
+function changeZoom(win, step) {
+  const contents = win?.webContents;
   if (!contents) return;
   const level = step ? Math.max(-ZOOM_LIMIT, Math.min(ZOOM_LIMIT, contents.getZoomLevel() + step * 0.5)) : 0;
   settings.set("zoom", level);
@@ -401,7 +401,7 @@ function changeZoom(step) {
 
 function trackZoom(contents) {
   contents.on("did-finish-load", () => applyZoom(contents));
-  contents.on("zoom-changed", (event, direction) => changeZoom(direction === "in" ? 1 : -1));
+  contents.on("zoom-changed", (event, direction) => changeZoom(BrowserWindow.fromWebContents(contents), direction === "in" ? 1 : -1));
 }
 
 function guardNavigation(contents) {
@@ -532,7 +532,6 @@ function buildMenu() {
       ],
     });
   }
-  const focused = () => BrowserWindow.getFocusedWindow();
   template.push(
     {
       label: "Edit",
@@ -547,9 +546,9 @@ function buildMenu() {
         { role: "delete" },
         { role: "selectAll" },
         { type: "separator" },
-        { label: "Find…", accelerator: "CmdOrCtrl+F", click: () => openFind(focused()) },
-        { label: "Find Next", accelerator: "CmdOrCtrl+G", click: () => findAgain(focused(), true) },
-        { label: "Find Previous", accelerator: "Shift+CmdOrCtrl+G", click: () => findAgain(focused(), false) },
+        { label: "Find…", accelerator: "CmdOrCtrl+F", click: (item, win) => openFind(win) },
+        { label: "Find Next", accelerator: "CmdOrCtrl+G", click: (item, win) => findAgain(win, true) },
+        { label: "Find Previous", accelerator: "Shift+CmdOrCtrl+G", click: (item, win) => findAgain(win, false) },
       ],
     },
     {
@@ -559,10 +558,10 @@ function buildMenu() {
         { role: "forceReload" },
         { role: "toggleDevTools" },
         { type: "separator" },
-        { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: () => changeZoom(0) },
-        { label: "Zoom In", accelerator: "CmdOrCtrl+Plus", click: () => changeZoom(1) },
-        { label: "Zoom In", accelerator: "CmdOrCtrl+=", visible: false, acceleratorWorksWhenHidden: true, click: () => changeZoom(1) },
-        { label: "Zoom Out", accelerator: "CmdOrCtrl+-", click: () => changeZoom(-1) },
+        { label: "Actual Size", accelerator: "CmdOrCtrl+0", click: (item, win) => changeZoom(win, 0) },
+        { label: "Zoom In", accelerator: "CmdOrCtrl+Plus", click: (item, win) => changeZoom(win, 1) },
+        { label: "Zoom In", accelerator: "CmdOrCtrl+=", visible: false, acceleratorWorksWhenHidden: true, click: (item, win) => changeZoom(win, 1) },
+        { label: "Zoom Out", accelerator: "CmdOrCtrl+-", click: (item, win) => changeZoom(win, -1) },
         { type: "separator" },
         { role: "togglefullscreen" },
       ],
