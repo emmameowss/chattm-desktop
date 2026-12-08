@@ -6,6 +6,7 @@ const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
 const settings = require("./settings");
 const { launchesAtLogin, setLaunchAtLogin, launchedHidden } = require("./autostart");
+const { setupFind, openFind, findAgain } = require("./find");
 const { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate } = require("./updates");
 
 const LOGIN_URL = DESKTOP_PREFIX + "login";
@@ -507,8 +508,26 @@ function buildMenu() {
       ],
     });
   }
+  const focused = () => BrowserWindow.getFocusedWindow();
   template.push(
-    { role: "editMenu" },
+    {
+      label: "Edit",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "separator" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        ...(process.platform === "darwin" ? [{ role: "pasteAndMatchStyle" }] : []),
+        { role: "delete" },
+        { role: "selectAll" },
+        { type: "separator" },
+        { label: "Find…", accelerator: "CmdOrCtrl+F", click: () => openFind(focused()) },
+        { label: "Find Next", accelerator: "CmdOrCtrl+G", click: () => findAgain(focused(), true) },
+        { label: "Find Previous", accelerator: "Shift+CmdOrCtrl+G", click: () => findAgain(focused(), false) },
+      ],
+    },
     {
       label: "View",
       submenu: [
@@ -595,6 +614,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.userAgentFallback = app.userAgentFallback + " chattm-desktop/" + app.getVersion();
     setupSession();
+    setupFind(TITLEBAR_HEIGHT + 4);
     buildMenu();
     registerProtocol();
     scheduleUnmute();

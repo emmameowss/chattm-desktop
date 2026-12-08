@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>find</title>
+        <style>
+            html,
+            body {
+                height: 100%;
+                margin: 0;
+                background: transparent;
+                overflow: hidden;
+            }
+
+            form {
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                height: 100%;
+                padding: 0 6px 0 12px;
+                border: 1px solid #2a2a2a;
+                border-radius: 8px;
+                background: #161616;
+                color: #e8e8e8;
+                font-family: "DM Sans", system-ui, sans-serif;
+                font-size: 13px;
+            }
+
+            input {
+                flex: 1;
+                min-width: 0;
+                border: 0;
+                outline: 0;
+                background: transparent;
+                color: inherit;
+                font: inherit;
+            }
+
+            input::placeholder {
+                color: #666;
+            }
+
+            #count {
+                color: #666;
+                font-family: "DM Mono", ui-monospace, monospace;
+                font-size: 12px;
+                white-space: nowrap;
+            }
+
+            button {
+                width: 26px;
+                height: 26px;
+                border: 0;
+                border-radius: 6px;
+                background: transparent;
+                color: #888;
+                font: inherit;
+                cursor: pointer;
+            }
+
+            button:hover {
+                background: #242424;
+                color: #e8e8e8;
+            }
+
+            input:focus-visible,
+            button:focus-visible {
+                outline: 1px solid #f5a9b8;
+            }
+        </style>
+    </head>
+    <body>
+        <form id="bar">
+            <input id="query" placeholder="find in page" spellcheck="false" autocomplete="off" aria-label="find in page" />
+            <span id="count" aria-live="polite"></span>
+            <button type="button" id="prev" aria-label="previous match">↑</button>
+            <button type="button" id="next" aria-label="next match">↓</button>
+            <button type="button" id="close" aria-label="close">×</button>
+        </form>
+        <script>
+            const query = document.getElementById("query");
+            const count = document.getElementById("count");
+
+            function step(forward) {
+                if (query.value) findBar.find(query.value, { findNext: false, forward });
+            }
+
+            query.addEventListener("input", () => {
+                if (!query.value) count.textContent = "";
+                findBar.find(query.value, { findNext: true, forward: true });
+            });
+            document.getElementById("bar").addEventListener("submit", (event) => event.preventDefault());
+            query.addEventListener("keydown", (event) => {
+                if (event.key === "Enter") step(!event.shiftKey);
+            });
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") findBar.close();
+            });
+            document.getElementById("prev").addEventListener("click", () => step(false));
+            document.getElementById("next").addEventListener("click", () => step(true));
+            document.getElementById("close").addEventListener("click", () => findBar.close());
+
+            findBar.onResult(({ activeMatchOrdinal, matches }) => {
+                count.textContent = query.value ? (matches ? activeMatchOrdinal : 0) + "/" + matches : "";
+            });
+            findBar.onOpen(() => {
+                query.focus();
+                query.select();
+            });
+        </script>
+    </body>
+</html>
