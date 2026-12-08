@@ -127,6 +127,7 @@ function createTray() {
 }
 
 function setBadge(count) {
+  if (process.platform === "win32" && count > unread && !mainWindow.isFocused()) mainWindow.flashFrame(true);
   unread = count;
   if (process.platform === "darwin") app.dock.setBadge(count ? String(count) : "");
   else if (process.platform === "win32") mainWindow.setOverlayIcon(count ? badgeDot() : null, count ? count + " unread" : "");
@@ -341,6 +342,7 @@ function createMainWindow() {
     height: bounds.height,
   });
   if (bounds.maximized) mainWindow.maximize();
+  mainWindow.on("focus", () => mainWindow.flashFrame(false));
   trackWindow(mainWindow);
   guardNavigation(mainWindow.webContents);
   attachContextMenu(mainWindow.webContents);
