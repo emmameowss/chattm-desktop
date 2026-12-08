@@ -2,7 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, session, shell } = require("electron");
-const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
+const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE, ISSUES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
 const settings = require("./settings");
 const { launchesAtLogin, setLaunchAtLogin, launchedHidden } = require("./autostart");
@@ -163,6 +163,19 @@ function preferenceItems() {
   ];
 }
 
+function openInBrowser() {
+  const url = (BrowserWindow.getFocusedWindow() || mainWindow)?.webContents.getURL() || "";
+  openExternal(originOf(url) === ORIGIN && !url.startsWith(DESKTOP_PREFIX) ? url : ORIGIN + "/");
+}
+
+function helpItems() {
+  return [
+    { label: "open in browser", click: openInBrowser },
+    { label: "release notes", click: () => openExternal(RELEASES_PAGE) },
+    { label: "report a bug", click: () => openExternal(ISSUES_PAGE) },
+  ];
+}
+
 function section(items) {
   return items.length ? [...items, { type: "separator" }] : [];
 }
@@ -181,6 +194,16 @@ function updateTray() {
       { label: "open chat™", click: showMainWindow },
       { type: "separator" },
       ...section(preferenceItems()),
+      {
+        label: "help",
+        submenu: [
+          { label: "about chat™", click: () => app.showAboutPanel() },
+          { label: "check for updates…", click: () => checkUpdates(true) },
+          { type: "separator" },
+          ...helpItems(),
+        ],
+      },
+      { type: "separator" },
       { label: "quit chat™", click: () => app.quit() },
     ])
   );
@@ -545,7 +568,10 @@ function buildMenu() {
     },
     { role: "windowMenu" }
   );
-  if (process.platform !== "darwin") template.push({ role: "help", submenu: [checkItem] });
+  template.push({
+    role: "help",
+    submenu: process.platform === "darwin" ? helpItems() : [{ role: "about" }, checkItem, { type: "separator" }, ...helpItems()],
+  });
   if (update) {
     template.push({
       label: "update available",
@@ -615,6 +641,12 @@ if (!app.requestSingleInstanceLock()) {
     app.userAgentFallback = app.userAgentFallback + " chattm-desktop/" + app.getVersion();
     setupSession();
     setupFind(TITLEBAR_HEIGHT + 4);
+    app.setAboutPanelOptions({
+      applicationName: "chat™",
+      applicationVersion: app.getVersion(),
+      website: ORIGIN,
+      iconPath: ICON_FILE,
+    });
     buildMenu();
     registerProtocol();
     scheduleUnmute();
