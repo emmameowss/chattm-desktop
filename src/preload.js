@@ -18,6 +18,12 @@ async function mountLogin() {
   document.title = "chat™";
   body.className = "";
   body.innerHTML = bundle.html;
+  if (bundle.titlebar) {
+    document.documentElement.classList.add("desktop");
+    const bar = document.createElement("div");
+    bar.className = "desk-titlebar";
+    body.prepend(bar);
+  }
   await webFrame.executeJavaScript(
     "window.DESKTOP = Object.freeze(" + JSON.stringify({ version: bundle.version, origin: bundle.origin }) + ");\n" + bundle.js
   );

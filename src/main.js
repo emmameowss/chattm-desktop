@@ -14,6 +14,7 @@ const OFFLINE_FILE = path.join(__dirname, "offline.html");
 const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
 const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen"]);
 const OAUTH_HOSTS = ["github.com", "hackclub.com"];
+const TITLEBAR_HEIGHT = 38;
 
 let mainWindow = null;
 
@@ -23,6 +24,11 @@ const webPreferences = () => ({
   contextIsolation: true,
   nodeIntegration: false,
 });
+
+const titleBarOptions = () =>
+  process.platform === "darwin"
+    ? { titleBarStyle: "hidden", trafficLightPosition: { x: 14, y: 12 } }
+    : { titleBarStyle: "hidden", titleBarOverlay: { color: "#00000000", symbolColor: "#888", height: TITLEBAR_HEIGHT } };
 
 function originOf(url) {
   try {
@@ -49,7 +55,7 @@ async function hasSession() {
   return cookies.length > 0;
 }
 
-function readLoginBundle() {
+function readLoginBundle(titlebar) {
   const dir = path.join(__dirname, "login");
   return {
     html: fs.readFileSync(path.join(dir, "login.html"), "utf8"),
@@ -57,6 +63,7 @@ function readLoginBundle() {
     js: fs.readFileSync(path.join(dir, "login.js"), "utf8"),
     version: app.getVersion(),
     origin: ORIGIN,
+    titlebar,
   };
 }
 
@@ -110,7 +117,7 @@ function setupSession() {
 
   ipcMain.handle("desktop:login-bundle", (event) => {
     if (!event.senderFrame || !event.senderFrame.url.startsWith(DESKTOP_PREFIX)) return null;
-    return readLoginBundle();
+    return readLoginBundle(!!mainWindow && event.sender === mainWindow.webContents);
   });
 }
 
@@ -183,6 +190,7 @@ function createMainWindow() {
     title: "chat™",
     backgroundColor: "#0e0e0e",
     icon: path.join(__dirname, "..", "build", "icon.png"),
+    ...titleBarOptions(),
     webPreferences: webPreferences(),
   });
   if (bounds.maximized) mainWindow.maximize();

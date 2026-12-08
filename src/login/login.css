@@ -51,6 +51,18 @@ body {
     user-select: none;
 }
 
+.desk-titlebar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
+    height: 38px;
+    -webkit-app-region: drag;
+}
+
+.desktop .desk-panel {
+    padding-top: 70px;
+}
+
 .desk-brand {
     font-family: var(--font-mono);
     font-size: 28px;

@@ -34,6 +34,13 @@
                 font-size: 13px;
             }
 
+            .titlebar {
+                position: fixed;
+                inset: 0 0 auto;
+                height: 38px;
+                -webkit-app-region: drag;
+            }
+
             a {
                 margin-top: 8px;
                 padding: 8px 18px;
@@ -47,6 +54,7 @@
         </style>
     </head>
     <body>
+        <div class="titlebar"></div>
         <h1>chat™</h1>
         <p>can't reach chat™ right now</p>
         <a id="retry" href="#">retry</a>
