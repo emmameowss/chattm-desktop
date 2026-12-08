@@ -617,6 +617,8 @@ function announceUpdate() {
   setInterval(() => checkUpdates(false), UPDATE_INTERVAL);
 }
 
+if (process.env.CHATTM_USER_DATA) app.setPath("userData", process.env.CHATTM_USER_DATA);
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {

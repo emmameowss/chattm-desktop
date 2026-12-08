@@ -19,6 +19,7 @@ The app checks for new releases at launch and adds an "update available" menu wh
 ```bash
 npm install
 npm start
+npm test         # checks the sign-in screen still loads against the live site
 ```
 
 Signing in happens on the app's own screens under `https://chattm.app/__desktop/`. Everything else is the website.
