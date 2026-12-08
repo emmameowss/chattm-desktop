@@ -29,6 +29,14 @@
       "output": "dist"
     },
     "artifactName": "chattm-${version}-${os}-${arch}.${ext}",
+    "protocols": [
+      {
+        "name": "chat™",
+        "schemes": [
+          "chattm"
+        ]
+      }
+    ],
     "mac": {
       "target": [
         {

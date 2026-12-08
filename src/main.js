@@ -20,6 +20,7 @@ const APP_WINDOW_PATHS = /^\/(admin|stats)(\/|$)/;
 const UPDATE_INTERVAL = 4 * 60 * 60 * 1000;
 const ICON_FILE = path.join(__dirname, "..", "build", "icon.png");
 const ZOOM_LIMIT = 5;
+const PROTOCOL = "chattm";
 
 let mainWindow = null;
 let badgeImage = null;
@@ -27,6 +28,7 @@ let update = null;
 let tray = null;
 let unread = 0;
 let quitting = false;
+let pendingLink = null;
 
 const webPreferences = () => ({
   preload: path.join(__dirname, "preload.js"),
@@ -352,7 +354,39 @@ function guardNavigation(contents) {
   });
 }
 
-function createMainWindow() {
+function deepLinkTarget(link) {
+  if (typeof link !== "string" || !link.startsWith(PROTOCOL + "://")) return null;
+  try {
+    const target = new URL(link.slice(PROTOCOL.length + 3), ORIGIN + "/");
+    if (target.origin !== ORIGIN || target.pathname.startsWith("/__desktop/")) return null;
+    return target.href;
+  } catch {
+    return null;
+  }
+}
+
+function openDeepLink(link) {
+  const target = deepLinkTarget(link);
+  if (!target) return;
+  if (!app.isReady()) {
+    pendingLink = target;
+    return;
+  }
+  if (!mainWindow) return createMainWindow(target);
+  showMainWindow();
+  mainWindow.loadURL(target);
+}
+
+function linkFromArgv(argv) {
+  return argv.find((arg) => arg.startsWith(PROTOCOL + "://"));
+}
+
+function registerProtocol() {
+  if (process.defaultApp) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])]);
+  else app.setAsDefaultProtocolClient(PROTOCOL);
+}
+
+function createMainWindow(url = ORIGIN + "/") {
   const bounds = loadBounds();
   mainWindow = new BrowserWindow({
     ...appWindowOptions(),
@@ -377,7 +411,7 @@ function createMainWindow() {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
-  mainWindow.loadURL(ORIGIN + "/");
+  mainWindow.loadURL(url);
 }
 
 function showMainWindow() {
@@ -477,7 +511,15 @@ function announceUpdate() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", showMainWindow);
+  app.on("second-instance", (event, argv) => {
+    showMainWindow();
+    openDeepLink(linkFromArgv(argv));
+  });
+  app.on("open-url", (event, link) => {
+    event.preventDefault();
+    openDeepLink(link);
+  });
+  openDeepLink(linkFromArgv(process.argv));
   app.on("before-quit", () => {
     quitting = true;
   });
@@ -488,7 +530,8 @@ if (!app.requestSingleInstanceLock()) {
     app.userAgentFallback = app.userAgentFallback + " chattm-desktop/" + app.getVersion();
     setupSession();
     buildMenu();
-    createMainWindow();
+    registerProtocol();
+    createMainWindow(pendingLink || undefined);
     createTray();
     announceUpdate();
     app.on("activate", showMainWindow);
