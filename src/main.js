@@ -271,12 +271,17 @@ function guardNavigation(contents) {
     guardNavigation(child.webContents);
     attachContextMenu(child.webContents);
   });
+  let failures = 0;
+  contents.on("did-finish-load", () => {
+    if (!contents.getURL().startsWith(OFFLINE_URL)) failures = 0;
+  });
   contents.on("did-fail-load", (event, errorCode, description, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3 || errorCode === -20) return;
     const win = BrowserWindow.fromWebContents(contents);
     if (!win) return;
     const retry = win === mainWindow || originOf(validatedURL) !== ORIGIN ? ORIGIN + "/" : validatedURL;
-    win.loadFile(OFFLINE_FILE, { query: { retry } });
+    const delay = String(Math.min(5 * 2 ** failures++, 300));
+    win.loadFile(OFFLINE_FILE, { query: { retry, delay } });
   });
 }
 

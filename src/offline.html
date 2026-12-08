@@ -57,9 +57,33 @@
         <div class="titlebar"></div>
         <h1>chat™</h1>
         <p>can't reach chat™ right now</p>
+        <p id="status"></p>
         <a id="retry" href="#">retry</a>
         <script>
-            document.getElementById("retry").href = new URLSearchParams(location.search).get("retry") || "https://chattm.app/";
+            const params = new URLSearchParams(location.search);
+            const target = params.get("retry") || "https://chattm.app/";
+            const status = document.getElementById("status");
+            let remaining = Math.min(Number(params.get("delay")) || 5, 300);
+
+            document.getElementById("retry").href = target;
+
+            function retry() {
+                location.href = target;
+            }
+
+            function tick() {
+                if (!navigator.onLine) {
+                    status.textContent = "waiting for a connection…";
+                    return;
+                }
+                if (remaining <= 0) return retry();
+                status.textContent = "retrying in " + remaining + "s";
+                remaining--;
+            }
+
+            tick();
+            setInterval(tick, 1000);
+            window.addEventListener("online", retry);
         </script>
     </body>
 </html>
