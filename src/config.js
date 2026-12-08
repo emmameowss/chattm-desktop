@@ -1,4 +1,4 @@
-const HOST = process.argv.includes("--beta") ? "beta.chattm.app" : "chattm.app";
+const HOST = "chattm.app";
 const ORIGIN = "https://" + HOST;
 const DESKTOP_PREFIX = ORIGIN + "/__desktop/";
 const RELEASES_API = "https://api.github.com/repos/emmameowss/chattm-desktop/releases/latest";

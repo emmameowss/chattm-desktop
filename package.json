@@ -10,7 +10,6 @@
   "type": "commonjs",
   "scripts": {
     "start": "electron .",
-    "beta": "electron . --beta",
     "dist": "electron-builder"
   },
   "devDependencies": {

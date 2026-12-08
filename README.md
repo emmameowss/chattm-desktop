@@ -18,8 +18,7 @@ The app checks for new releases at launch and adds an "update available" menu wh
 
 ```bash
 npm install
-npm start        # chattm.app
-npm run beta     # beta.chattm.app
+npm start
 ```
 
 Signing in happens on the app's own screens under `https://chattm.app/__desktop/`. Everything else is the website.
