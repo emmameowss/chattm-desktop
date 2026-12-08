@@ -5,6 +5,7 @@ const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain
 const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
 const settings = require("./settings");
+const { launchesAtLogin, setLaunchAtLogin, launchedHidden } = require("./autostart");
 const { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate } = require("./updates");
 
 const LOGIN_URL = DESKTOP_PREFIX + "login";
@@ -110,6 +111,30 @@ function trayIcon(withDot) {
   return nativeImage.createFromBitmap(pixels, { width: size, height: size });
 }
 
+function preferenceItems() {
+  if (!app.isPackaged) return [];
+  return [
+    {
+      label: "launch at login",
+      type: "checkbox",
+      checked: launchesAtLogin(),
+      click: (item) => {
+        setLaunchAtLogin(item.checked);
+        refreshMenus();
+      },
+    },
+  ];
+}
+
+function section(items) {
+  return items.length ? [...items, { type: "separator" }] : [];
+}
+
+function refreshMenus() {
+  buildMenu();
+  updateTray();
+}
+
 function updateTray() {
   if (!tray) return;
   tray.setImage(trayIcon(unread > 0));
@@ -118,6 +143,7 @@ function updateTray() {
     Menu.buildFromTemplate([
       { label: "open chat™", click: showMainWindow },
       { type: "separator" },
+      ...section(preferenceItems()),
       { label: "quit chat™", click: () => app.quit() },
     ])
   );
@@ -386,16 +412,18 @@ function registerProtocol() {
   else app.setAsDefaultProtocolClient(PROTOCOL);
 }
 
-function createMainWindow(url = ORIGIN + "/") {
+function createMainWindow(url = ORIGIN + "/", show = true) {
   const bounds = loadBounds();
   mainWindow = new BrowserWindow({
     ...appWindowOptions(),
+    show,
     x: bounds.x,
     y: bounds.y,
     width: bounds.width,
     height: bounds.height,
   });
-  if (bounds.maximized) mainWindow.maximize();
+  if (bounds.maximized && show) mainWindow.maximize();
+  else if (bounds.maximized) mainWindow.once("show", () => mainWindow.maximize());
   mainWindow.on("focus", () => mainWindow.flashFrame(false));
   trackWindow(mainWindow);
   guardNavigation(mainWindow.webContents);
@@ -431,6 +459,7 @@ function buildMenu() {
         { role: "about" },
         checkItem,
         { type: "separator" },
+        ...section(preferenceItems()),
         { role: "services" },
         { type: "separator" },
         { role: "hide" },
@@ -531,8 +560,8 @@ if (!app.requestSingleInstanceLock()) {
     setupSession();
     buildMenu();
     registerProtocol();
-    createMainWindow(pendingLink || undefined);
     createTray();
+    createMainWindow(pendingLink || undefined, !(tray && launchedHidden() && !pendingLink));
     announceUpdate();
     app.on("activate", showMainWindow);
   });
