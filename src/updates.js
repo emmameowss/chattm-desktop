@@ -15,19 +15,19 @@ function newer(a, b) {
 }
 
 async function checkForUpdate() {
-  try {
-    const res = await net.fetch(RELEASES_API, {
-      headers: { accept: "application/vnd.github+json", "user-agent": "chattm-desktop" },
-    });
-    if (!res.ok) return null;
-    const { tag_name: tag } = await res.json();
-    const latest = parse(tag);
-    const current = parse(app.getVersion());
-    if (!latest || !current || !newer(latest, current)) return null;
-    return latest.join(".");
-  } catch {
-    return null;
+  if (canAutoUpdate()) {
+    const result = await autoUpdater.checkForUpdates();
+    return result && result.isUpdateAvailable ? result.updateInfo.version : null;
   }
+  const res = await net.fetch(RELEASES_API, {
+    headers: { accept: "application/vnd.github+json", "user-agent": "chattm-desktop" },
+  });
+  if (!res.ok) throw new Error("release check failed: " + res.status);
+  const { tag_name: tag } = await res.json();
+  const latest = parse(tag);
+  const current = parse(app.getVersion());
+  if (!latest || !current || !newer(latest, current)) return null;
+  return latest.join(".");
 }
 
 function canAutoUpdate() {
@@ -39,7 +39,6 @@ function startAutoUpdate(onReady) {
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on("update-downloaded", ({ version }) => onReady(version));
   autoUpdater.on("error", () => {});
-  autoUpdater.checkForUpdates().catch(() => {});
 }
 
 function installUpdate() {

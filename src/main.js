@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { app, BrowserWindow, Menu, Notification, clipboard, ipcMain, nativeImage, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, clipboard, dialog, ipcMain, nativeImage, session, shell } = require("electron");
 const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
 const { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate } = require("./updates");
@@ -16,9 +16,11 @@ const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-read", "clipboa
 const OAUTH_HOSTS = ["github.com", "hackclub.com"];
 const TITLEBAR_HEIGHT = 38;
 const APP_WINDOW_PATHS = /^\/(admin|stats)(\/|$)/;
+const UPDATE_INTERVAL = 4 * 60 * 60 * 1000;
 
 let mainWindow = null;
 let badgeImage = null;
+let update = null;
 
 const webPreferences = () => ({
   preload: path.join(__dirname, "preload.js"),
@@ -297,10 +299,28 @@ function createMainWindow() {
   mainWindow.loadURL(ORIGIN + "/");
 }
 
-function buildMenu(update) {
+function buildMenu() {
   const template = [];
-  if (process.platform === "darwin") template.push({ role: "appMenu" });
+  const checkItem = { label: "check for updates…", click: () => checkUpdates(true) };
+  if (process.platform === "darwin") {
+    template.push({
+      role: "appMenu",
+      submenu: [
+        { role: "about" },
+        checkItem,
+        { type: "separator" },
+        { role: "services" },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    });
+  }
   template.push({ role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" });
+  if (process.platform !== "darwin") template.push({ role: "help", submenu: [checkItem] });
   if (update) {
     template.push({
       label: "update available",
@@ -314,8 +334,10 @@ function buildMenu(update) {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function showUpdate(update) {
-  buildMenu(update);
+function showUpdate(next) {
+  if (update && update.version === next.version && update.ready === next.ready) return;
+  update = next;
+  buildMenu();
   if (!Notification.isSupported()) return;
   const body = update.ready
     ? "chat™ v" + update.version + " is ready, click to restart"
@@ -325,10 +347,25 @@ function showUpdate(update) {
   notice.show();
 }
 
-async function announceUpdate() {
-  if (canAutoUpdate()) return startAutoUpdate((version) => showUpdate({ version, ready: true }));
-  const version = await checkForUpdate();
-  if (version) showUpdate({ version, ready: false });
+async function checkUpdates(manual) {
+  let version;
+  try {
+    version = await checkForUpdate();
+  } catch {
+    if (manual) dialog.showMessageBox({ type: "warning", message: "couldn't check for updates", detail: "try again in a bit." });
+    return;
+  }
+  if (version && !canAutoUpdate()) showUpdate({ version, ready: false });
+  if (!manual) return;
+  if (!version) dialog.showMessageBox({ message: "you're up to date", detail: "chat™ v" + app.getVersion() + " is the latest version." });
+  else if (canAutoUpdate() && !(update && update.ready)) dialog.showMessageBox({ message: "downloading v" + version, detail: "you'll get a notification when it's ready to install." });
+  else dialog.showMessageBox({ message: "v" + version + " is available", detail: update.ready ? "restart chat™ to install it." : "download it from the releases page." });
+}
+
+function announceUpdate() {
+  if (canAutoUpdate()) startAutoUpdate((version) => showUpdate({ version, ready: true }));
+  checkUpdates(false);
+  setInterval(() => checkUpdates(false), UPDATE_INTERVAL);
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -345,7 +382,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.userAgentFallback = app.userAgentFallback + " chattm-desktop/" + app.getVersion();
     setupSession();
-    buildMenu(null);
+    buildMenu();
     createMainWindow();
     announceUpdate();
     app.on("activate", () => {
