@@ -1,4 +1,4 @@
-const { ipcRenderer, webFrame } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
 async function mountLogin() {
   const bundle = await ipcRenderer.invoke("desktop:login-bundle");
@@ -35,4 +35,8 @@ ipcRenderer.on("desktop:oauth-cancelled", () => {
 
 if (location.pathname.startsWith("/__desktop/")) {
   window.addEventListener("DOMContentLoaded", mountLogin);
+} else {
+  contextBridge.exposeInMainWorld("chattmDesktop", {
+    setBadge: (count) => ipcRenderer.send("desktop:badge", count),
+  });
 }

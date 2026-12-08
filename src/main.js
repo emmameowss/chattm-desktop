@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { app, BrowserWindow, Menu, Notification, clipboard, ipcMain, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, clipboard, ipcMain, nativeImage, session, shell } = require("electron");
 const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
 const { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate } = require("./updates");
@@ -15,8 +15,10 @@ const OFFLINE_URL = pathToFileURL(OFFLINE_FILE).href;
 const ALLOWED_PERMISSIONS = new Set(["notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen"]);
 const OAUTH_HOSTS = ["github.com", "hackclub.com"];
 const TITLEBAR_HEIGHT = 38;
+const APP_WINDOW_PATHS = /^\/(admin|stats)(\/|$)/;
 
 let mainWindow = null;
+let badgeImage = null;
 
 const webPreferences = () => ({
   preload: path.join(__dirname, "preload.js"),
@@ -44,6 +46,44 @@ function oauthAllowed(url) {
   if (!origin.startsWith("https://")) return false;
   const host = new URL(url).hostname;
   return OAUTH_HOSTS.some((allowed) => host === allowed || host.endsWith("." + allowed));
+}
+
+function opensInApp(url) {
+  return originOf(url) === ORIGIN && APP_WINDOW_PATHS.test(new URL(url).pathname);
+}
+
+function appWindowOptions() {
+  return {
+    width: 1200,
+    height: 800,
+    minWidth: 420,
+    minHeight: 480,
+    title: "chat™",
+    backgroundColor: "#0e0e0e",
+    icon: path.join(__dirname, "..", "build", "icon.png"),
+    ...titleBarOptions(),
+    webPreferences: webPreferences(),
+  };
+}
+
+function badgeDot() {
+  if (badgeImage) return badgeImage;
+  const size = 16;
+  const pixels = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const alpha = Math.max(0, Math.min(1, size / 2 - Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2)));
+      pixels.set([0x44, 0x44, 0xef, 0xff].map((value) => Math.round(value * alpha)), (y * size + x) * 4);
+    }
+  }
+  badgeImage = nativeImage.createFromBitmap(pixels, { width: size, height: size });
+  return badgeImage;
+}
+
+function setBadge(count) {
+  if (process.platform === "darwin") app.dock.setBadge(count ? String(count) : "");
+  else if (process.platform === "win32") mainWindow.setOverlayIcon(count ? badgeDot() : null, count ? count + " unread" : "");
+  else app.setBadgeCount(count);
 }
 
 function openExternal(url) {
@@ -113,6 +153,11 @@ function setupSession() {
     if (await hasSession()) return callback({});
     const target = url.searchParams.has("signedout") ? LOGIN_URL + "?signedout=1" : LOGIN_URL;
     callback({ redirectURL: target });
+  });
+
+  ipcMain.on("desktop:badge", (event, count) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || originOf(event.senderFrame?.url || "") !== ORIGIN) return;
+    setBadge(Number.isInteger(count) && count > 0 ? Math.min(count, 999) : 0);
   });
 
   ipcMain.handle("desktop:login-bundle", (event) => {
@@ -216,29 +261,31 @@ function guardNavigation(contents) {
       openOAuthWindow(url);
       return { action: "deny" };
     }
+    if (opensInApp(url)) return { action: "allow", overrideBrowserWindowOptions: appWindowOptions() };
     openExternal(url);
     return { action: "deny" };
   });
+  contents.on("did-create-window", (child) => {
+    guardNavigation(child.webContents);
+    attachContextMenu(child.webContents);
+  });
   contents.on("did-fail-load", (event, errorCode, description, validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3 || errorCode === -20) return;
-    mainWindow.loadFile(OFFLINE_FILE, { query: { retry: ORIGIN + "/" } });
+    const win = BrowserWindow.fromWebContents(contents);
+    if (!win) return;
+    const retry = win === mainWindow || originOf(validatedURL) !== ORIGIN ? ORIGIN + "/" : validatedURL;
+    win.loadFile(OFFLINE_FILE, { query: { retry } });
   });
 }
 
 function createMainWindow() {
   const bounds = loadBounds();
   mainWindow = new BrowserWindow({
+    ...appWindowOptions(),
     x: bounds.x,
     y: bounds.y,
     width: bounds.width,
     height: bounds.height,
-    minWidth: 420,
-    minHeight: 480,
-    title: "chat™",
-    backgroundColor: "#0e0e0e",
-    icon: path.join(__dirname, "..", "build", "icon.png"),
-    ...titleBarOptions(),
-    webPreferences: webPreferences(),
   });
   if (bounds.maximized) mainWindow.maximize();
   trackWindow(mainWindow);
@@ -292,6 +339,8 @@ if (!app.requestSingleInstanceLock()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
+
+  if (process.platform === "win32") app.setAppUserModelId("app.chattm.desktop");
 
   app.whenReady().then(() => {
     app.userAgentFallback = app.userAgentFallback + " chattm-desktop/" + app.getVersion();
