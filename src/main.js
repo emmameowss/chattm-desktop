@@ -1,10 +1,10 @@
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { app, BrowserWindow, Menu, Notification, ipcMain, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Notification, clipboard, ipcMain, session, shell } = require("electron");
 const { HOST, ORIGIN, DESKTOP_PREFIX, RELEASES_PAGE } = require("./config");
 const { loadBounds, trackWindow } = require("./window-state");
-const { checkForUpdate } = require("./updates");
+const { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate } = require("./updates");
 
 const LOGIN_URL = DESKTOP_PREFIX + "login";
 const OAUTH_URL = DESKTOP_PREFIX + "oauth";
@@ -133,6 +133,7 @@ function openOAuthWindow(url) {
     webPreferences: webPreferences(),
   });
   let done = false;
+  attachContextMenu(child.webContents);
   child.webContents.setWindowOpenHandler(({ url: next }) => {
     openExternal(next);
     return { action: "deny" };
@@ -152,6 +153,52 @@ function openOAuthWindow(url) {
     if (!done && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop:oauth-cancelled");
   });
   child.loadURL(url);
+}
+
+function attachContextMenu(contents) {
+  contents.on("context-menu", (event, params) => {
+    const groups = [];
+    if (params.misspelledWord) {
+      groups.push([
+        ...params.dictionarySuggestions.slice(0, 5).map((word) => ({ label: word, click: () => contents.replaceMisspelling(word) })),
+        { label: "add to dictionary", click: () => contents.session.addWordToSpellCheckerDictionary(params.misspelledWord) },
+      ]);
+    }
+    if (/^https?:\/\//.test(params.linkURL)) {
+      groups.push([
+        { label: "open link in browser", click: () => openExternal(params.linkURL) },
+        { label: "copy link", click: () => clipboard.writeText(params.linkURL) },
+      ]);
+    }
+    if (params.mediaType === "image" && /^https?:\/\//.test(params.srcURL)) {
+      groups.push([
+        { label: "copy image", click: () => contents.copyImageAt(params.x, params.y) },
+        { label: "copy image address", click: () => clipboard.writeText(params.srcURL) },
+        { label: "save image as…", click: () => contents.downloadURL(params.srcURL) },
+      ]);
+    }
+    const flags = params.editFlags;
+    if (params.isEditable) {
+      groups.push(
+        [
+          { label: "undo", role: "undo", enabled: flags.canUndo },
+          { label: "redo", role: "redo", enabled: flags.canRedo },
+        ],
+        [
+          { label: "cut", role: "cut", enabled: flags.canCut },
+          { label: "copy", role: "copy", enabled: flags.canCopy },
+          { label: "paste", role: "paste", enabled: flags.canPaste },
+          { label: "select all", role: "selectAll" },
+        ]
+      );
+    } else if (params.selectionText.trim()) {
+      groups.push([{ label: "copy", role: "copy" }]);
+    }
+    if (!app.isPackaged) groups.push([{ label: "inspect", click: () => contents.inspectElement(params.x, params.y) }]);
+    if (!groups.length) return;
+    const template = groups.flatMap((group, index) => (index ? [{ type: "separator" }, ...group] : group));
+    Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(contents) });
+  });
 }
 
 function guardNavigation(contents) {
@@ -196,6 +243,7 @@ function createMainWindow() {
   if (bounds.maximized) mainWindow.maximize();
   trackWindow(mainWindow);
   guardNavigation(mainWindow.webContents);
+  attachContextMenu(mainWindow.webContents);
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -209,20 +257,31 @@ function buildMenu(update) {
   if (update) {
     template.push({
       label: "update available",
-      submenu: [{ label: "download v" + update, click: () => shell.openExternal(RELEASES_PAGE) }],
+      submenu: [
+        update.ready
+          ? { label: "restart to update to v" + update.version, click: installUpdate }
+          : { label: "download v" + update.version, click: () => shell.openExternal(RELEASES_PAGE) },
+      ],
     });
   }
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-async function announceUpdate() {
-  const update = await checkForUpdate();
-  if (!update) return;
+function showUpdate(update) {
   buildMenu(update);
   if (!Notification.isSupported()) return;
-  const notice = new Notification({ title: "chat™", body: "chat™ v" + update + " is available" });
-  notice.on("click", () => shell.openExternal(RELEASES_PAGE));
+  const body = update.ready
+    ? "chat™ v" + update.version + " is ready, click to restart"
+    : "chat™ v" + update.version + " is available";
+  const notice = new Notification({ title: "chat™", body });
+  notice.on("click", update.ready ? installUpdate : () => shell.openExternal(RELEASES_PAGE));
   notice.show();
+}
+
+async function announceUpdate() {
+  if (canAutoUpdate()) return startAutoUpdate((version) => showUpdate({ version, ready: true }));
+  const version = await checkForUpdate();
+  if (version) showUpdate({ version, ready: false });
 }
 
 if (!app.requestSingleInstanceLock()) {

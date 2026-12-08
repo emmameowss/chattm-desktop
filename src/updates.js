@@ -1,4 +1,5 @@
 const { app, net } = require("electron");
+const { autoUpdater } = require("electron-updater");
 const { RELEASES_API } = require("./config");
 
 function parse(version) {
@@ -29,4 +30,20 @@ async function checkForUpdate() {
   }
 }
 
-module.exports = { checkForUpdate };
+function canAutoUpdate() {
+  if (!app.isPackaged) return false;
+  return process.platform === "win32" || (process.platform === "linux" && !!process.env.APPIMAGE);
+}
+
+function startAutoUpdate(onReady) {
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("update-downloaded", ({ version }) => onReady(version));
+  autoUpdater.on("error", () => {});
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
+function installUpdate() {
+  autoUpdater.quitAndInstall(true, true);
+}
+
+module.exports = { checkForUpdate, canAutoUpdate, startAutoUpdate, installUpdate };
