@@ -22,6 +22,8 @@ const UPDATE_INTERVAL = 4 * 60 * 60 * 1000;
 const ICON_FILE = path.join(__dirname, "..", "build", "icon.png");
 const ZOOM_LIMIT = 5;
 const PROTOCOL = "chattm";
+const HOUR = 60 * 60 * 1000;
+const MUTED_FOREVER = Number.MAX_SAFE_INTEGER;
 
 let mainWindow = null;
 let badgeImage = null;
@@ -30,6 +32,7 @@ let tray = null;
 let unread = 0;
 let quitting = false;
 let pendingLink = null;
+let unmuteTimer = null;
 
 const webPreferences = () => ({
   preload: path.join(__dirname, "preload.js"),
@@ -111,9 +114,42 @@ function trayIcon(withDot) {
   return nativeImage.createFromBitmap(pixels, { width: size, height: size });
 }
 
+function muted() {
+  return settings.get("mutedUntil", 0) > Date.now();
+}
+
+function mute(until) {
+  settings.set("mutedUntil", until);
+  scheduleUnmute();
+  refreshMenus();
+}
+
+function scheduleUnmute() {
+  clearTimeout(unmuteTimer);
+  const until = settings.get("mutedUntil", 0);
+  if (until > Date.now() && until !== MUTED_FOREVER) unmuteTimer = setTimeout(refreshMenus, Math.min(until - Date.now(), 2 ** 31 - 1));
+}
+
+function muteItem() {
+  const until = settings.get("mutedUntil", 0);
+  if (until > Date.now()) {
+    const time = new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return { label: until === MUTED_FOREVER ? "unmute notifications" : "unmute notifications (muted until " + time + ")", click: () => mute(0) };
+  }
+  return {
+    label: "mute notifications",
+    submenu: [
+      { label: "for 1 hour", click: () => mute(Date.now() + HOUR) },
+      { label: "for 8 hours", click: () => mute(Date.now() + 8 * HOUR) },
+      { label: "until I turn them back on", click: () => mute(MUTED_FOREVER) },
+    ],
+  };
+}
+
 function preferenceItems() {
-  if (!app.isPackaged) return [];
+  if (!app.isPackaged) return [muteItem()];
   return [
+    muteItem(),
     {
       label: "launch at login",
       type: "checkbox",
@@ -222,6 +258,7 @@ function setupSession() {
   });
 
   ses.setPermissionCheckHandler((contents, permission, requestingOrigin) => {
+    if (permission === "notifications" && muted()) return false;
     return requestingOrigin === ORIGIN && ALLOWED_PERMISSIONS.has(permission);
   });
 
@@ -560,6 +597,7 @@ if (!app.requestSingleInstanceLock()) {
     setupSession();
     buildMenu();
     registerProtocol();
+    scheduleUnmute();
     createTray();
     createMainWindow(pendingLink || undefined, !(tray && launchedHidden() && !pendingLink));
     announceUpdate();
