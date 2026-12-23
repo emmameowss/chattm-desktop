@@ -45,8 +45,9 @@ body {
     flex-direction: column;
     justify-content: space-between;
     padding: 32px;
-    background: linear-gradient(160deg, var(--pink), var(--purple));
-    color: #0e0e0e;
+    border-right: 1px solid var(--border);
+    background: linear-gradient(160deg, #38252b, #221d2b);
+    color: var(--text);
     -webkit-user-select: none;
     user-select: none;
 }
@@ -65,6 +66,7 @@ body {
 
 .desk-brand {
     font-family: var(--font-mono);
+    color: var(--pink);
     font-size: 28px;
     font-weight: 500;
 }
@@ -87,7 +89,7 @@ body {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #0e0e0e;
+    background: var(--pink);
 }
 
 .desk-main {
@@ -265,6 +267,8 @@ img.desk-logo {
     .desk-panel {
         flex: 0 0 120px;
         padding: 20px 24px;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
     }
 
     .desk-main {
