@@ -237,8 +237,9 @@ async function hasSession() {
 
 function readLoginBundle(titlebar) {
   const dir = path.join(__dirname, "login");
+  const hackClubLogo = "data:image/png;base64," + fs.readFileSync(path.join(dir, "hack-club.png"), "base64");
   return {
-    html: fs.readFileSync(path.join(dir, "login.html"), "utf8"),
+    html: fs.readFileSync(path.join(dir, "login.html"), "utf8").replaceAll("{{hack-club-logo}}", hackClubLogo),
     css: fs.readFileSync(path.join(dir, "login.css"), "utf8"),
     js: fs.readFileSync(path.join(dir, "login.js"), "utf8"),
     version: app.getVersion(),

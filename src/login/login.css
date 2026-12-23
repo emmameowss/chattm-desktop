@@ -172,6 +172,23 @@ body {
     flex: 1;
 }
 
+.desk-oauth {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.desk-logo {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+img.desk-logo {
+    border-radius: 4px;
+}
+
 .desk-or {
     display: flex;
     align-items: center;
